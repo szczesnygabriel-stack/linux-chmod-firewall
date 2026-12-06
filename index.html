@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kalkulator Uprawnien Linux (chmod / chown) i Generator Regul Firewall (INF.02)</title>
+<meta name="description" content="Interaktywny kalkulator uprawnien Linux chmod/chown z zapisem osemkowym i symbolicznym oraz generator regul firewall UFW, iptables i MikroTik RouterOS.">
+<meta name="theme-color" content="#0d1117">
+<style>
+:root{
+  --bg:#0d1117;--panel:#151b24;--panel2:#1b2330;--line:#27313f;
+  --text:#e6edf3;--muted:#8b98a9;--accent:#f5a524;--ink:#1a1204;
+  --ok:#3fb68b;--err:#ff6b6b;--blue:#4aa3ff;
+  --mono:ui-monospace,"SF Mono","Cascadia Mono",Consolas,"Liberation Mono",monospace;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--sans);line-height:1.55;
+  padding:env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px)}
+.wrap{max-width:960px;margin:0 auto;padding:28px 18px 40px}
+h1{font-size:clamp(1.5rem,5vw,2.2rem);line-height:1.15;margin:0 0 8px;letter-spacing:-.02em}
+h1 span{color:var(--accent);font-family:var(--mono)}
+h2{font-size:1.1rem;margin:0 0 14px}
+h3{font-size:.95rem;margin:0 0 10px;color:var(--muted);font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.lead{margin:0;color:var(--muted);max-width:68ch}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.tabs{display:flex;gap:8px;margin-top:22px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.tab{flex:1;min-width:200px;background:transparent;color:var(--muted);border:none;border-bottom:2px solid transparent;
+  padding:12px 10px;cursor:pointer;font:700 .92rem var(--sans);min-height:44px}
+.tab[aria-selected="true"]{color:var(--text);border-color:var(--accent)}
+.tab:hover{color:var(--text)}
+.panel{background:var(--panel);border:1px solid var(--line);border-top:none;border-radius:0 0 12px 12px;padding:20px}
+
+fieldset{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:0 0 16px}
+legend{padding:0 8px;color:var(--muted);font-size:.85rem}
+
+.permgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.permcol{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:12px}
+.permcol h4{margin:0 0 10px;font-size:.85rem;color:var(--text);text-align:center}
+.permrow{display:flex;align-items:center;justify-content:space-between;padding:6px 2px}
+.permrow label{display:flex;align-items:center;gap:8px;cursor:pointer;font:600 .85rem var(--mono)}
+.permrow input{width:18px;height:18px;accent-color:var(--accent);cursor:pointer}
+
+.specialrow{display:flex;gap:16px;flex-wrap:wrap;margin-top:4px}
+.specialrow label{display:flex;align-items:center;gap:8px;cursor:pointer;font:600 .85rem var(--sans);background:var(--panel2);
+  border:1px solid var(--line);border-radius:8px;padding:10px 14px;min-height:44px;flex:1;min-width:160px}
+.specialrow input{width:18px;height:18px;accent-color:var(--accent);cursor:pointer}
+
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.preset{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;cursor:pointer;
+  font:600 .82rem var(--sans);padding:10px 14px;min-height:44px}
+.preset:hover{border-color:var(--accent)}
+
+.form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:4px}
+label.l{display:block;font-size:.85rem;color:var(--muted);margin-bottom:6px}
+input[type=text]{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;
+  padding:12px 14px;font:600 1rem var(--mono);min-height:48px}
+select{width:100%;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;
+  padding:12px 14px;font:600 1rem var(--mono);min-height:48px;appearance:none;-webkit-appearance:none;cursor:pointer;
+  background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+  background-position:calc(100% - 20px) 50%,calc(100% - 14px) 50%;background-size:6px 6px;background-repeat:no-repeat;padding-right:34px}
+
+.sw{display:flex;align-items:center;gap:12px;margin-top:14px;cursor:pointer;user-select:none;position:relative;width:fit-content}
+.sw input{position:absolute;opacity:0;pointer-events:none}
+.track{width:38px;height:22px;border-radius:11px;background:var(--line);position:relative;flex:none;transition:background .15s}
+.track::after{content:"";position:absolute;top:3px;left:3px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+.sw input:checked+.track{background:var(--accent)}
+.sw input:checked+.track::after{transform:translateX(16px)}
+.sw input:focus-visible+.track{outline:2px solid var(--accent);outline-offset:2px}
+
+.seg{display:flex;gap:8px;flex-wrap:wrap}
+.seg label{flex:1;min-width:130px;position:relative}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg span{display:block;text-align:center;background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+  padding:11px 10px;cursor:pointer;font:600 .86rem var(--sans);min-height:44px}
+.seg input:checked+span{background:var(--accent);color:var(--ink);border-color:var(--accent)}
+.seg input:focus-visible+span{outline:2px solid var(--accent);outline-offset:2px}
+
+.result-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-top:18px}
+.result-card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:14px}
+.result-card h4{margin:0 0 4px;font-size:.78rem;font-weight:500;color:var(--muted)}
+.result-card .val{font:700 1.3rem var(--mono);color:var(--accent)}
+
+.err{display:none;margin-top:12px;padding:10px 14px;border-left:3px solid var(--err);background:rgba(255,107,107,.08);
+  color:#ffb3b3;border-radius:6px;font-size:.86rem}
+.err.show{display:block}
+.cmdbox{display:flex;gap:10px;margin-top:10px;align-items:stretch}
+pre{flex:1;min-width:0;margin:0;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;
+  font:600 .9rem/1.5 var(--mono);overflow-x:auto;white-space:pre-wrap;word-break:break-all}
+.copy{min-height:48px;border-radius:8px;border:1px solid var(--line);background:var(--panel2);color:var(--text);
+  cursor:pointer;font:600 .85rem var(--sans);padding:0 16px;white-space:nowrap}
+.copy:hover{border-color:var(--muted)}
+.copy.copied{border-color:var(--ok);color:var(--ok)}
+.copy:disabled{opacity:.4;cursor:not-allowed}
+.subhead{font-size:.88rem;color:var(--text);font-weight:700;margin:18px 0 6px}
+.subhead:first-of-type{margin-top:10px}
+
+footer{margin-top:26px;border-left:3px solid var(--accent);background:var(--panel);border-radius:12px;padding:18px 20px}
+footer p{margin:0 0 14px;max-width:72ch;font-size:.92rem;color:#c3cdd9}
+.back{display:inline-block;text-decoration:none;background:var(--accent);color:var(--ink);font-weight:700;
+  padding:13px 20px;border-radius:8px;min-height:46px}
+@media(max-width:560px){.permgrid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1><span>Perm</span>Lab: uprawnienia Linux i reguly Firewall</h1>
+    <p class="lead">Ustaw uprawnienia pliku lub katalogu i zobacz na żywo zapis ósemkowy, symboliczny oraz gotowe komendy chmod i chown, a następnie zbuduj regułę firewalla dla UFW, iptables lub MikroTik RouterOS.</p>
+  </header>
+
+  <div class="tabs" role="tablist" aria-label="Narzędzia">
+    <button class="tab" role="tab" id="tab-perm" aria-selected="true" aria-controls="p-perm" type="button">Kalkulator uprawnień (chmod/chown)</button>
+    <button class="tab" role="tab" id="tab-fw" aria-selected="false" aria-controls="p-fw" type="button">Generator reguł Firewall</button>
+  </div>
+
+  <section class="panel" id="p-perm" role="tabpanel" aria-labelledby="tab-perm">
+    <h2>Kalkulator uprawnień Linux</h2>
+
+    <h3>Presety</h3>
+    <div class="presets" id="presets">
+      <button class="preset" type="button" data-preset="0">755 - Skrypty i katalogi</button>
+      <button class="preset" type="button" data-preset="1">644 - Pliki tekstowe i strony WWW</button>
+      <button class="preset" type="button" data-preset="2">600 - Klucze prywatne SSH</button>
+      <button class="preset" type="button" data-preset="3">750 - Zasoby grupowe INF.02</button>
+    </div>
+
+    <h3 style="margin-top:18px">Macierz uprawnień</h3>
+    <div class="permgrid">
+      <div class="permcol">
+        <h4>Właściciel (Owner)</h4>
+        <div class="permrow"><label><input type="checkbox" id="ownerR"> Odczyt (r = 4)</label></div>
+        <div class="permrow"><label><input type="checkbox" id="ownerW"> Zapis (w = 2)</label></div>
+        <div class="permrow"><label><input type="checkbox" id="ownerX"> Wykonanie (x = 1)</label></div>
+      </div>
+      <div class="permcol">
+        <h4>Grupa (Group)</h4>
+        <div class="permrow"><label><input type="checkbox" id="groupR"> Odczyt (r = 4)</label></div>
+        <div class="permrow"><label><input type="checkbox" id="groupW"> Zapis (w = 2)</label></div>
+        <div class="permrow"><label><input type="checkbox" id="groupX"> Wykonanie (x = 1)</label></div>
+      </div>
+      <div class="permcol">
+        <h4>Inni (Others)</h4>
+        <div class="permrow"><label><input type="checkbox" id="otherR"> Odczyt (r = 4)</label></div>
+        <div class="permrow"><label><input type="checkbox" id="otherW"> Zapis (w = 2)</label></div>
+        <div class="permrow"><label><input type="checkbox" id="otherX"> Wykonanie (x = 1)</label></div>
+      </div>
+    </div>
+
+    <h3 style="margin-top:18px">Bity specjalne</h3>
+    <div class="specialrow">
+      <label><input type="checkbox" id="suid"> SUID (4000)</label>
+      <label><input type="checkbox" id="sgid"> SGID (2000)</label>
+      <label><input type="checkbox" id="sticky"> Sticky Bit (1000)</label>
+    </div>
+
+    <div class="form-grid" style="margin-top:18px">
+      <div>
+        <label class="l" for="fname">Nazwa pliku lub katalogu</label>
+        <input type="text" id="fname" value="skrypt.sh" autocomplete="off" spellcheck="false">
+      </div>
+      <div>
+        <label class="l" for="ftype">Typ obiektu</label>
+        <select id="ftype">
+          <option value="file">Plik</option>
+          <option value="dir">Katalog</option>
+        </select>
+      </div>
+      <div>
+        <label class="l" for="owner">Użytkownik (chown)</label>
+        <input type="text" id="owner" value="uzytkownik" autocomplete="off" spellcheck="false">
+      </div>
+      <div>
+        <label class="l" for="grp">Grupa (chown)</label>
+        <input type="text" id="grp" value="grupa" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+
+    <label class="sw"><input type="checkbox" id="recursive"><span class="track"></span><span>Rekurencyjnie (-R) - zastosuj do podkatalogów i plików wewnątrz</span></label>
+
+    <div class="err" id="permErr" role="alert"></div>
+
+    <div class="result-grid">
+      <div class="result-card"><h4>Zapis ósemkowy</h4><div class="val" id="octalVal"></div></div>
+      <div class="result-card"><h4>Zapis symboliczny</h4><div class="val" id="symbolicVal"></div></div>
+    </div>
+
+    <div class="subhead">Komenda chmod</div>
+    <div class="cmdbox">
+      <pre id="chmodCmd"></pre>
+      <button class="copy" id="chmodCopy" type="button">Kopiuj komendę</button>
+    </div>
+
+    <div class="subhead">Komenda chown</div>
+    <div class="cmdbox">
+      <pre id="chownCmd"></pre>
+      <button class="copy" id="chownCopy" type="button">Kopiuj komendę</button>
+    </div>
+  </section>
+
+  <section class="panel" id="p-fw" role="tabpanel" aria-labelledby="tab-fw" hidden>
+    <h2>Generator reguł zapory sieciowej</h2>
+
+    <fieldset>
+      <legend>Platforma</legend>
+      <div class="seg">
+        <label><input type="radio" name="platform" value="ufw" checked><span>Linux UFW (Ubuntu/Debian)</span></label>
+        <label><input type="radio" name="platform" value="iptables"><span>Linux iptables</span></label>
+        <label><input type="radio" name="platform" value="mikrotik"><span>MikroTik RouterOS</span></label>
+      </div>
+    </fieldset>
+
+    <div class="form-grid">
+      <div>
+        <label class="l" for="fwAction">Akcja</label>
+        <select id="fwAction">
+          <option value="accept">Zezwól / Accept</option>
+          <option value="drop">Zablokuj / Drop</option>
+        </select>
+      </div>
+      <div>
+        <label class="l" for="fwDirection">Kierunek</label>
+        <select id="fwDirection">
+          <option value="input">Przychodzący / Input</option>
+          <option value="forward">Przekazywany / Forward</option>
+        </select>
+      </div>
+      <div>
+        <label class="l" for="fwProto">Protokół</label>
+        <select id="fwProto">
+          <option value="tcp">TCP</option>
+          <option value="udp">UDP</option>
+        </select>
+      </div>
+      <div>
+        <label class="l" for="fwPort">Port</label>
+        <input type="text" id="fwPort" value="22" autocomplete="off" spellcheck="false">
+      </div>
+    </div>
+
+    <div style="margin-top:14px">
+      <label class="l" for="fwSource">Źródłowy adres IP / CIDR (opcjonalnie)</label>
+      <input type="text" id="fwSource" value="192.168.56.0/24" autocomplete="off" spellcheck="false" placeholder="pozostaw puste, aby zezwolić z dowolnego adresu">
+    </div>
+
+    <div class="err" id="fwErr" role="alert"></div>
+
+    <div class="subhead">Gotowa reguła</div>
+    <div class="cmdbox">
+      <pre id="fwCmd"></pre>
+      <button class="copy" id="fwCopy" type="button">Kopiuj regułę</button>
+    </div>
+  </section>
+
+  <footer>
+    <p><strong>Materiał edukacyjny pod egzamin zawodowy INF.02</strong> oraz administrację systemów Linux. Narzędzie działa w całości lokalnie w przeglądarce — żadne dane nie są nigdzie wysyłane. Reguły firewalla testuj najpierw w izolowanym środowisku (np. maszynie wirtualnej), aby nie zablokować sobie zdalnego dostępu do serwera.</p>
+    <a class="back" href="https://blogspot.com" rel="noopener">Wróć na mojego bloga</a>
+  </footer>
+</div>
+
+<script>
+(function(){
+  var byId = function(id){ return document.getElementById(id); };
+
+  function selectedRadio(name){
+    return document.querySelector('input[name="' + name + '"]:checked').value;
+  }
+
+  function copyText(text, btn){
+    function ok(){
+      var old = btn.textContent;
+      btn.textContent = 'Skopiowano';
+      btn.classList.add('copied');
+      setTimeout(function(){ btn.textContent = old; btn.classList.remove('copied'); }, 1300);
+    }
+    function fb(){
+      var a = document.createElement('textarea');
+      a.value = text; a.style.position = 'fixed'; a.style.opacity = '0';
+      document.body.appendChild(a); a.select();
+      try { document.execCommand('copy'); ok(); } catch (e) {}
+      document.body.removeChild(a);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText){ navigator.clipboard.writeText(text).then(ok, fb); } else { fb(); }
+  }
+
+  /* --- zakładki --- */
+  var TABS = ['perm', 'fw'];
+  function selectTab(id){
+    TABS.forEach(function(k){
+      byId('tab-' + k).setAttribute('aria-selected', k === id ? 'true' : 'false');
+      byId('p-' + k).hidden = k !== id;
+    });
+  }
+  TABS.forEach(function(k){
+    byId('tab-' + k).addEventListener('click', function(){ selectTab(k); });
+  });
+
+  /* ============ Kalkulator uprawnień ============ */
+  var PERM_IDS = ['ownerR','ownerW','ownerX','groupR','groupW','groupX','otherR','otherW','otherX','suid','sgid','sticky'];
+
+  var PRESETS = [
+    { owner: { r: true, w: true, x: true }, group: { r: true, w: false, x: true }, other: { r: true, w: false, x: true }, suid: false, sgid: false, sticky: false },
+    { owner: { r: true, w: true, x: false }, group: { r: true, w: false, x: false }, other: { r: true, w: false, x: false }, suid: false, sgid: false, sticky: false },
+    { owner: { r: true, w: true, x: false }, group: { r: false, w: false, x: false }, other: { r: false, w: false, x: false }, suid: false, sgid: false, sticky: false },
+    { owner: { r: true, w: true, x: true }, group: { r: true, w: false, x: true }, other: { r: false, w: false, x: false }, suid: false, sgid: false, sticky: false }
+  ];
+
+  document.querySelectorAll('.preset').forEach(function(btn){
+    btn.addEventListener('click', function(){
+      var idx = parseInt(btn.getAttribute('data-preset'), 10);
+      var p = PRESETS[idx];
+      byId('ownerR').checked = p.owner.r; byId('ownerW').checked = p.owner.w; byId('ownerX').checked = p.owner.x;
+      byId('groupR').checked = p.group.r; byId('groupW').checked = p.group.w; byId('groupX').checked = p.group.x;
+      byId('otherR').checked = p.other.r; byId('otherW').checked = p.other.w; byId('otherX').checked = p.other.x;
+      byId('suid').checked = p.suid; byId('sgid').checked = p.sgid; byId('sticky').checked = p.sticky;
+      updatePermissions();
+    });
+  });
+
+  var LINUX_NAME_CHARS = 'abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._-';
+  function allCharsAllowed(str, allowed){
+    for (var i = 0; i < str.length; i++){
+      if (allowed.indexOf(str.charAt(i)) === -1) return false;
+    }
+    return true;
+  }
+
+  function digitValue(r, w, x){
+    return (r ? 4 : 0) + (w ? 2 : 0) + (x ? 1 : 0);
+  }
+
+  function symbolTriplet(r, w, x, specialOn, specialLowerChar, specialUpperChar){
+    var rc = r ? 'r' : '-';
+    var wc = w ? 'w' : '-';
+    var xc;
+    if (specialOn){
+      xc = x ? specialLowerChar : specialUpperChar;
+    } else {
+      xc = x ? 'x' : '-';
+    }
+    return rc + wc + xc;
+  }
+
+  function updatePermissions(){
+    var ownerR = byId('ownerR').checked, ownerW = byId('ownerW').checked, ownerX = byId('ownerX').checked;
+    var groupR = byId('groupR').checked, groupW = byId('groupW').checked, groupX = byId('groupX').checked;
+    var otherR = byId('otherR').checked, otherW = byId('otherW').checked, otherX = byId('otherX').checked;
+    var suid = byId('suid').checked, sgid = byId('sgid').checked, sticky = byId('sticky').checked;
+    var fname = byId('fname').value.trim();
+    var ftype = byId('ftype').value;
+    var owner = byId('owner').value.trim();
+    var grp = byId('grp').value.trim();
+    var recursive = byId('recursive').checked;
+    var errEl = byId('permErr');
+
+    var ownerDigit = digitValue(ownerR, ownerW, ownerX);
+    var groupDigit = digitValue(groupR, groupW, groupX);
+    var otherDigit = digitValue(otherR, otherW, otherX);
+    var specialDigit = (suid ? 4 : 0) + (sgid ? 2 : 0) + (sticky ? 1 : 0);
+
+    var octal = (specialDigit > 0 ? String(specialDigit) : '') + String(ownerDigit) + String(groupDigit) + String(otherDigit);
+    byId('octalVal').textContent = octal;
+
+    var typeChar = ftype === 'dir' ? 'd' : '-';
+    var symbolic = typeChar +
+      symbolTriplet(ownerR, ownerW, ownerX, suid, 's', 'S') +
+      symbolTriplet(groupR, groupW, groupX, sgid, 's', 'S') +
+      symbolTriplet(otherR, otherW, otherX, sticky, 't', 'T');
+    byId('symbolicVal').textContent = symbolic;
+
+    var problems = [];
+    if (!fname) problems.push('Podaj nazwę pliku lub katalogu.');
+    if (!owner || !allCharsAllowed(owner, LINUX_NAME_CHARS)) problems.push('Nazwa użytkownika może zawierać tylko litery, cyfry, kropki, myślniki i podkreślenia.');
+    if (!grp || !allCharsAllowed(grp, LINUX_NAME_CHARS)) problems.push('Nazwa grupy może zawierać tylko litery, cyfry, kropki, myślniki i podkreślenia.');
+
+    if (problems.length){
+      errEl.textContent = problems[0];
+      errEl.classList.add('show');
+      byId('chmodCopy').disabled = true;
+      byId('chownCopy').disabled = true;
+      byId('chmodCmd').textContent = 'chmod - popraw dane powyżej';
+      byId('chownCmd').textContent = 'chown - popraw dane powyżej';
+      return;
+    }
+    errEl.classList.remove('show');
+    byId('chmodCopy').disabled = false;
+    byId('chownCopy').disabled = false;
+
+    var chmodCmd = 'chmod ' + (recursive ? '-R ' : '') + octal + ' ' + fname;
+    var chownCmd = 'chown ' + (recursive ? '-R ' : '') + owner + ':' + grp + ' ' + fname;
+    byId('chmodCmd').textContent = chmodCmd;
+    byId('chownCmd').textContent = chownCmd;
+  }
+
+  PERM_IDS.forEach(function(id){ byId(id).addEventListener('change', updatePermissions); });
+  byId('fname').addEventListener('input', updatePermissions);
+  byId('ftype').addEventListener('change', updatePermissions);
+  byId('owner').addEventListener('input', updatePermissions);
+  byId('grp').addEventListener('input', updatePermissions);
+  byId('recursive').addEventListener('change', updatePermissions);
+
+  byId('chmodCopy').addEventListener('click', function(){ copyText(byId('chmodCmd').textContent, this); });
+  byId('chownCopy').addEventListener('click', function(){ copyText(byId('chownCmd').textContent, this); });
+
+  /* ============ Generator reguł Firewall ============ */
+  var DIGITS = '0123456789';
+
+  function validatePort(str){
+    if (!str) return 'Podaj numer portu.';
+    if (!allCharsAllowed(str, DIGITS)) return 'Port musi być liczbą.';
+    var n = parseInt(str, 10);
+    if (n < 1 || n > 65535) return 'Port musi być z zakresu 1-65535.';
+    return '';
+  }
+
+  function validateCidr(str){
+    if (!str) return '';
+    var parts = str.split('/');
+    if (parts.length > 2) return 'Nieprawidłowy format. Użyj np. 192.168.56.0/24.';
+    var octets = parts[0].split('.');
+    if (octets.length !== 4) return 'Adres IP musi mieć 4 oktety oddzielone kropkami.';
+    for (var i = 0; i < 4; i++){
+      var o = octets[i];
+      if (!o.length || !allCharsAllowed(o, DIGITS)) return 'Każdy oktet adresu IP musi być liczbą.';
+      var n = parseInt(o, 10);
+      if (n < 0 || n > 255) return 'Każdy oktet musi być z zakresu 0-255.';
+    }
+    if (parts.length === 2){
+      var maskStr = parts[1];
+      if (!maskStr.length || !allCharsAllowed(maskStr, DIGITS)) return 'Maska CIDR musi być liczbą.';
+      var mask = parseInt(maskStr, 10);
+      if (mask < 0 || mask > 32) return 'Maska CIDR musi być z zakresu 0-32.';
+    }
+    return '';
+  }
+
+  function updateFirewall(){
+    var platform = selectedRadio('platform');
+    var action = byId('fwAction').value;
+    var direction = byId('fwDirection').value;
+    var proto = byId('fwProto').value;
+    var port = byId('fwPort').value.trim();
+    var source = byId('fwSource').value.trim();
+    var errEl = byId('fwErr');
+
+    var portErr = validatePort(port);
+    var cidrErr = validateCidr(source);
+    var firstErr = portErr || cidrErr;
+
+    if (firstErr){
+      errEl.textContent = firstErr;
+      errEl.classList.add('show');
+      byId('fwCopy').disabled = true;
+      byId('fwCmd').textContent = 'popraw dane powyżej';
+      return;
+    }
+    errEl.classList.remove('show');
+    byId('fwCopy').disabled = false;
+
+    var cmd = '';
+    if (platform === 'ufw'){
+      var verb = action === 'accept' ? 'allow' : 'deny';
+      var srcPart = source ? source : 'any';
+      if (direction === 'input'){
+        cmd = 'sudo ufw ' + verb + ' from ' + srcPart + ' to any port ' + port + ' proto ' + proto;
+      } else {
+        cmd = 'sudo ufw route ' + verb + ' from ' + srcPart + ' to any port ' + port + ' proto ' + proto;
+      }
+    } else if (platform === 'iptables'){
+      var chain = direction === 'input' ? 'INPUT' : 'FORWARD';
+      var target = action === 'accept' ? 'ACCEPT' : 'DROP';
+      cmd = 'sudo iptables -A ' + chain + ' -p ' + proto + ' --dport ' + port + (source ? ' -s ' + source : '') + ' -j ' + target;
+    } else {
+      var mtChain = direction === 'input' ? 'input' : 'forward';
+      var mtAction = action === 'accept' ? 'accept' : 'drop';
+      cmd = '/ip firewall filter add chain=' + mtChain + ' protocol=' + proto + ' dst-port=' + port +
+        (source ? ' src-address=' + source : '') + ' action=' + mtAction + ' comment="Regula CyberLab"';
+    }
+    byId('fwCmd').textContent = cmd;
+  }
+
+  document.querySelectorAll('input[name="platform"]').forEach(function(r){ r.addEventListener('change', updateFirewall); });
+  byId('fwAction').addEventListener('change', updateFirewall);
+  byId('fwDirection').addEventListener('change', updateFirewall);
+  byId('fwProto').addEventListener('change', updateFirewall);
+  byId('fwPort').addEventListener('input', updateFirewall);
+  byId('fwSource').addEventListener('input', updateFirewall);
+  byId('fwCopy').addEventListener('click', function(){ copyText(byId('fwCmd').textContent, this); });
+
+  /* --- stan początkowy --- */
+  byId('ownerR').checked = true; byId('ownerW').checked = true; byId('ownerX').checked = true;
+  byId('groupR').checked = true; byId('groupW').checked = false; byId('groupX').checked = true;
+  byId('otherR').checked = true; byId('otherW').checked = false; byId('otherX').checked = true;
+
+  updatePermissions();
+  updateFirewall();
+})();
+</script>
+</body>
+</html>
